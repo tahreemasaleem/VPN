@@ -8,6 +8,13 @@ import threading
 import logging
 import subprocess
 import ctypes
+import sys
+import os
+import time
+
+# Add parent dir to path for imports
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
 from typing import Dict, Tuple
 from core.wireguard import WireGuardProtocol
 from core.wintun_wrapper import TunDevice
@@ -55,8 +62,17 @@ class VPNServer:
             # 2. Configure IP Access
             logger.info(f"Configuring Server IP: {self.tun_ip}...")
             # We don't set gateway for server, just the IP
+            # We don't set gateway for server, just the IP
             cmd = f'netsh interface ip set address name="wg-server" source=static addr={self.tun_ip} mask=255.255.255.0'
-            subprocess.run(cmd, shell=True, check=True)
+            try:
+                subprocess.run(cmd, shell=True, check=True, stderr=subprocess.PIPE, stdout=subprocess.PIPE)
+            except subprocess.CalledProcessError as e:
+                # If error is "The object already exists", it means IP is already set (failed cleanup). 
+                # We can ignore it safely.
+                if b"exists" in e.stdout or b"exists" in e.stderr:
+                    logger.warning("IP already configured on interface (ignoring error)")
+                else:
+                    raise e
             
             # 3. Start UDP Socket
             self.socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -157,8 +173,14 @@ class VPNServer:
         # Store session
         self.clients[client_key] = wg
         
-        # Send Handshake Response
-        response = bytes([2]) + b'\x00' * 91 
+        # Send Handshake Response with Assigned IP
+        # Format: [Type=2] [IP (4 bytes)] [Padding...]
+        try:
+            ip_bytes = socket.inet_aton(client_vpn_ip)
+        except:
+            ip_bytes = b'\x00\x00\x00\x00'
+            
+        response = bytes([2]) + ip_bytes + b'\x00' * 87
         self.socket.sendto(response, addr)
         
         logger.info(f"Session established: {client_key} -> assigned IP {client_vpn_ip}")
@@ -179,3 +201,19 @@ class VPNServer:
     def _parse_addr_key(self, key: str) -> Tuple[str, int]:
         parts = key.split(':')
         return (parts[0], int(parts[1]))
+
+if __name__ == "__main__":
+    # Configure logging to stdout
+    logging.basicConfig(
+        level=logging.INFO,
+        format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+    )
+    
+    server = VPNServer()
+    if server.start():
+        try:
+            while True:
+                time.sleep(1)
+        except KeyboardInterrupt:
+            server.stop()
+

@@ -22,7 +22,7 @@ print()
 tun = TunDevice("TestVPN", "TestTunnel")
 
 if tun.create():
-    print("✅ SUCCESS! TUN device created!")
+    print(" SUCCESS! TUN device created!")
     print(f"   Interface name: {tun.name}")
     print(f"   Tunnel type: {tun.tunnel_type}")
     print()
@@ -32,7 +32,7 @@ if tun.create():
     tun.close()
     print("✓ Device closed successfully")
 else:
-    print("❌ FAILED to create TUN device!")
+    print(" FAILED to create TUN device!")
     print()
     print("Possible reasons:")
     print("  1. Not running as Administrator")

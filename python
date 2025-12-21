@@ -1,0 +1,20 @@
+# -*- coding: utf-8 -*-
+"""VPN Academic Project Server"""
+from fastapi import FastAPI
+import uvicorn
+
+app = FastAPI()
+
+@app.get("/")
+def root():
+    return {"message": "VPN Project Running Successfully!", "status": "active"}
+
+@app.get("/test")
+def test():
+    return {"crypto": "AES/DES/3DES available", "project": "Academic VPN"}
+
+if __name__ == "__main__":
+    print(" VPN Project Starting...")
+    print(" Open: http://localhost:8000")
+    print(" API Docs: http://localhost:8000/docs")
+    uvicorn.run(app, host="0.0.0.0", port=8000)
